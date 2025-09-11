@@ -223,15 +223,22 @@ export class BookController {
   }
 
 
-  @Post('review')
-  async addReview(
-    @Param('bookId') bookId: string,
-    @Param('userId') userId: string,
-    @Body() addReviewDto: AddReviewDto,
-  ) {
-    const { rating, comment } = addReviewDto;
-    return this.bookService.addReview(userId, bookId, rating, comment);
-  }
+@Post('review/:bookId')
+@Roles(roleType.customer)
+@UseGuards(AtGuard, RolesGuard)
+@ApiBearerAuth('access-token')
+@ApiOperation({ summary: 'Add review for a book by logged-in user' })
+async addReview(
+  @Param('bookId') bookId: string,
+  @Req() req: any,
+  @Body() addReviewDto: AddReviewDto,
+) {
+  const userId = req.user.id; // get userId from JWT token
+  const { rating, comment } = addReviewDto;
+
+  return this.bookService.addReview(userId, bookId, rating, comment);
+}
+
 
 
 }
