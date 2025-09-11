@@ -79,6 +79,8 @@ export class BookController {
     return this.bookService.create(id, createBookDto, s3response);
   }
 
+
+
   @Get()
   @ApiOperation({ summary: 'get all books ' })
   findAll(@Query() paginationDto?: PaginationDto) {
@@ -95,34 +97,34 @@ export class BookController {
     return this.bookService.findAllBy(id, paginationDto);
   }
 
- @Get('recommendations')
-@Roles(roleType.customer)
-@UseGuards(AtGuard, RolesGuard)
-@ApiBearerAuth('access-token')
-@ApiOperation({ summary: 'Get recommendations based on user interactions only' })
-@Header('Cache-Control', 'no-store')
-async getRecommendations(
-  @Req() req: any,
-  @Query('limit') limit?: string,
-) {
-  const userId = req.user?.id;
-  if (!userId) {
-    return { total: 0, results: [] };
+  @Get('recommendations')
+  @Roles(roleType.customer)
+  @UseGuards(AtGuard, RolesGuard)
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Get recommendations based on user interactions only' })
+  @Header('Cache-Control', 'no-store')
+  async getRecommendations(
+    @Req() req: any,
+    @Query('limit') limit?: string,
+  ) {
+    const userId = req.user?.id;
+    if (!userId) {
+      return { total: 0, results: [] };
+    }
+
+    let limitNumber = limit && parseInt(limit, 10) > 0 ? parseInt(limit, 10) : 10;
+    if (limitNumber > 50) limitNumber = 50; // max limit to avoid heavy queries
+
+    const recommendedBooks = await this.bookService.recommendBooks(userId, limitNumber);
+
+    return {
+      total: recommendedBooks.length,
+      results: recommendedBooks,
+    };
   }
 
-  let limitNumber = limit && parseInt(limit, 10) > 0 ? parseInt(limit, 10) : 10;
-  if (limitNumber > 50) limitNumber = 50; // max limit to avoid heavy queries
 
-  const recommendedBooks = await this.bookService.recommendBooks(userId, limitNumber);
-
-  return {
-    total: recommendedBooks.length,
-    results: recommendedBooks,
-  };
-}
-
-
-    @Get('search')
+  @Get('search')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Search books by title, author, publisher, or description' })
   async search(
@@ -146,12 +148,22 @@ async getRecommendations(
     return this.bookService.findAllSold(id);
   }
 
-@Get(':id')
-@ApiOperation({ summary: 'Get book by id and record view if logged in' })
-async findOne(@Param('id') id: string, @Req() req: any) {
-  const userId = req.user?.id; // undefined for guests
-  return this.bookService.findOne(id, userId);
-}
+    @Get('best-sellers')
+  @ApiOperation({ summary: 'Get best seller books by sales' })
+ // @Header('Cache-Control', 'no-store')
+  async getBestSellers(@Query('limit') limit?: string) {
+    const parsedLimit = limit && !isNaN(Number(limit)) ? parseInt(limit, 10) : 10;
+
+    return this.bookService.getBestSellers(parsedLimit);
+  }
+
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get book by id and record view if logged in' })
+  async findOne(@Param('id') id: string, @Req() req: any) {
+    const userId = req.user?.id; // undefined for guests
+    return this.bookService.findOne(id, userId);
+  }
 
 
 
@@ -212,14 +224,14 @@ async findOne(@Param('id') id: string, @Req() req: any) {
 
 
   @Post('review')
-async addReview(
-  @Param('bookId') bookId: string,
-  @Param('userId') userId: string,
-  @Body() addReviewDto: AddReviewDto,
-) {
-  const { rating, comment } = addReviewDto;
-  return this.bookService.addReview(userId, bookId, rating, comment);
-}
+  async addReview(
+    @Param('bookId') bookId: string,
+    @Param('userId') userId: string,
+    @Body() addReviewDto: AddReviewDto,
+  ) {
+    const { rating, comment } = addReviewDto;
+    return this.bookService.addReview(userId, bookId, rating, comment);
+  }
 
 
 }

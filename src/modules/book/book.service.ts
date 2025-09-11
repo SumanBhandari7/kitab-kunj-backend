@@ -80,11 +80,12 @@ export class BookService {
 async findOne(id: string, userId?: string) {
   const book = await this.bookRepo.findOne({
     where: { id, status: BookStatus.Available },
-    relations: ['categories', 'reviews', 'reviews.user'], 
+    relations: ['categories', 'reviews', 'reviews.user'],
   });
 
   if (!book) throw new BadRequestException('Book not found');
 
+  // Save view if user is logged in
   if (userId) {
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (user) {
@@ -96,17 +97,24 @@ async findOne(id: string, userId?: string) {
     }
   }
 
-  // Map reviews to include only rating, comment, and username
+  // Format reviews (only rating, comment, and username)
   const formattedReviews = book.reviews.map(review => ({
     rating: review.rating,
     comment: review.comment,
     username: review.user?.name,
   }));
 
+  // Calculate average rating
+  const averageRating =
+    formattedReviews.length > 0
+      ? formattedReviews.reduce((sum, r) => sum + r.rating, 0) / formattedReviews.length
+      : 0;
+
   return {
     ...book,
-    user: undefined, // completely remove seller info
+    user: undefined, // remove seller info
     reviews: formattedReviews,
+    averageRating: Number(averageRating.toFixed(1)), // round to 1 decimal
   };
 }
 
@@ -305,6 +313,33 @@ async findOne(id: string, userId?: string) {
     data: savedReview,
   };
 }
+
+async getBestSellers(limit: number = 10) {
+  try {
+    const bestSellers = await this.bookRepo
+      .createQueryBuilder('book')
+      .leftJoin('book.orderItems', 'orderItem')
+      .select('book.id', 'id')
+      .addSelect('book.title', 'title')
+      .addSelect('book.photo', 'photo')
+      .addSelect('book.price', 'price')
+      .addSelect('COUNT(orderItem.id)', 'totalSales')
+      .groupBy('book.id')
+      .orderBy('"totalSales"', 'DESC') 
+      .limit(limit)
+      .getRawMany();
+
+    return {
+      message: 'Best sellers fetched successfully',
+      total: bestSellers.length,
+      data: bestSellers,
+    };
+  } catch (error) {
+    console.error('Error fetching best sellers:', error);
+    throw new Error('Database error');
+  }
+}
+
 
 
 
